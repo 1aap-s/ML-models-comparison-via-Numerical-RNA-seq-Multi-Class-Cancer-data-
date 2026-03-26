@@ -1,0 +1,700 @@
+{
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/1aap-s/ML-models-comparison-via-Numerical-RNA-seq-Multi-Class-Cancer-data-/blob/main/801.ipynb%20code%20only\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "WnN-sq0gL-PB"
+      },
+      "source": [
+        "1 Import libraries\n",
+        "\n",
+        "2 Load dataset\n",
+        "\n",
+        "3 Encode labels\n",
+        "\n",
+        "4 Remove rare classes   \n",
+        "\n",
+        "5 Remove duplicates\n",
+        "\n",
+        "6 Train-test split\n",
+        "\n",
+        "7 Variance threshold\n",
+        "\n",
+        "8 Feature selection (KBest)\n",
+        "\n",
+        "9 Scaling\n",
+        "\n",
+        "10 SMOTE (train only)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "fDn06BbZFYL5"
+      },
+      "outputs": [],
+      "source": [
+        "# 1. Import Libraries\n",
+        "\n",
+        "import pandas as pd\n",
+        "import numpy as np\n",
+        "\n",
+        "from sklearn.model_selection import train_test_split\n",
+        "from sklearn.preprocessing import LabelEncoder, StandardScaler\n",
+        "from sklearn.feature_selection import VarianceThreshold, SelectKBest, f_classif\n",
+        "from imblearn.over_sampling import SMOTE\n"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "7nPZNDYDvD06"
+      },
+      "outputs": [],
+      "source": [
+        "#Uploading\n",
+        "from google.colab import files\n",
+        "uploaded = files.upload()"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "jI6lzTvfveUd"
+      },
+      "outputs": [],
+      "source": [
+        "#Checking uploades\n",
+        "import os\n",
+        "print(os.listdir())"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "2SHDM0pyU-wq"
+      },
+      "outputs": [],
+      "source": [
+        "#01 Load dataset\n",
+        "data = pd.read_csv(\"801.csv\", header=None)      # gene expression features\n",
+        "labels = pd.read_csv(\"labels.csv\", header=None)  # labels (no header)\n",
+        "\n",
+        "print(\"Data shape:\", data.shape)\n",
+        "print(\"Labels shape:\", labels.shape)\n",
+        "\n",
+        "print(\"\\nFirst 5 labels:\")\n",
+        "print(labels.head())\n",
+        "\n",
+        "#Data shape: (801, 16383)\n",
+        "#Labels shape: (801, 2)\n",
+        "\n",
+        "#First 5 labels:\n",
+        "#SampleID   CancerType\n",
+        "#TCGA-01    BRCA\n",
+        "#TCGA-02    LUAD\n",
+        "#TCGA-03    COAD\n",
+        "#TCGA-04    PRAD\n",
+        "#TCGA-05    KIRC"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "5SBr_1p5C1IS"
+      },
+      "outputs": [],
+      "source": [
+        "#02 Encode labels\n",
+        "le = LabelEncoder()\n",
+        "\n",
+        "y = le.fit_transform(labels.iloc[:,1])   # cancer type column\n",
+        "X = data.copy()\n",
+        "\n",
+        "print(\"Feature matrix shape:\", X.shape)\n",
+        "print(\"Label vector shape:\", y.shape)\n",
+        "\n",
+        "print(\"\\nUnique classes:\", le.classes_)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "5ujBNgTBo1Wp"
+      },
+      "outputs": [],
+      "source": [
+        "#03 Remove duplicate samples\n",
+        "df = X.copy()\n",
+        "df[\"label\"] = y\n",
+        "\n",
+        "print(\"Shape before duplicate removal:\", df.shape)\n",
+        "\n",
+        "df = df.drop_duplicates()\n",
+        "\n",
+        "print(\"Shape after duplicate removal:\", df.shape)\n",
+        "\n",
+        "X = df.drop(\"label\", axis=1)\n",
+        "y = df[\"label\"]\n",
+        "\n",
+        "#Shape before duplicate removal: (801, 16384)\n",
+        "#Shape after duplicate removal: (801, 16384)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "K6KZWm1FpDZF"
+      },
+      "outputs": [],
+      "source": [
+        "#04 Train-Test Split\n",
+        "X_train, X_test, y_train, y_test = train_test_split(\n",
+        "    X,\n",
+        "    y,\n",
+        "    test_size=0.2,\n",
+        "    stratify=y,\n",
+        "    random_state=42\n",
+        ")\n",
+        "\n",
+        "print(\"Train shape:\", X_train.shape)\n",
+        "print(\"Test shape:\", X_test.shape)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "FPmr98pUpS1_"
+      },
+      "outputs": [],
+      "source": [
+        "#05 Variance Threshold\n",
+        "var_filter = VarianceThreshold(threshold=0.001)\n",
+        "\n",
+        "X_train = var_filter.fit_transform(X_train)\n",
+        "X_test = var_filter.transform(X_test)\n",
+        "\n",
+        "print(\"After variance filtering\")\n",
+        "print(\"Train shape:\", X_train.shape)\n",
+        "print(\"Test shape:\", X_test.shape)\n"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "XWpMYUuDEAHq"
+      },
+      "outputs": [],
+      "source": [
+        "#06 Feature Selection\n",
+        "selector = SelectKBest(score_func=f_classif, k=500)\n",
+        "\n",
+        "X_train = selector.fit_transform(X_train, y_train)\n",
+        "X_test = selector.transform(X_test)\n",
+        "\n",
+        "print(\"After feature selection\")\n",
+        "print(\"Train shape:\", X_train.shape)\n",
+        "print(\"Test shape:\", X_test.shape)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "QcHu-S4lS72p"
+      },
+      "outputs": [],
+      "source": [
+        "#07 Feature Scaling\n",
+        "scaler = StandardScaler()\n",
+        "\n",
+        "X_train = scaler.fit_transform(X_train)\n",
+        "X_test = scaler.transform(X_test)\n",
+        "\n",
+        "print(\"After scaling\")\n",
+        "print(\"Train shape:\", X_train.shape)\n",
+        "print(\"Test shape:\", X_test.shape)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "selected_indices = selector.get_support(indices=True)\n",
+        "\n",
+        "print(selected_indices)"
+      ],
+      "metadata": {
+        "id": "doDyQBoAirqt"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "GarVdml-TGb6"
+      },
+      "outputs": [],
+      "source": [
+        "#08 Apply SMOTE\n",
+        "smote = SMOTE(random_state=42)\n",
+        "\n",
+        "X_train, y_train = smote.fit_resample(X_train, y_train)\n",
+        "\n",
+        "print(\"After SMOTE\")\n",
+        "print(\"Train shape:\", X_train.shape)\n",
+        "print(\"Train labels:\", y_train.shape)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "class_counts = pd.Series(y_train).value_counts()\n",
+        "\n",
+        "for label, count in class_counts.items():\n",
+        "    print(le.inverse_transform([label])[0], \":\", count)"
+      ],
+      "metadata": {
+        "id": "DE9b7PNLjYTG"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "PXtgqhfDTU9W"
+      },
+      "outputs": [],
+      "source": [
+        "print(\"Final datasets ready\")\n",
+        "print(\"X_train:\", X_train.shape)\n",
+        "print(\"X_test:\", X_test.shape)"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "snvNpfotjl1f"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.metrics import accuracy_score, classification_report, confusion_matrix\n",
+        "from sklearn.metrics import roc_curve, auc\n",
+        "from sklearn.preprocessing import label_binarize\n",
+        "import matplotlib.pyplot as plt\n",
+        "import numpy as np\n",
+        "\n",
+        "# Convert labels to binary for ROC\n",
+        "classes = np.unique(y_train)\n",
+        "y_test_bin = label_binarize(y_test, classes=classes)\n",
+        "\n",
+        "print(\"Evaluation libraries loaded\")\n",
+        "print(\"Number of classes:\", len(classes))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "AsHHTvygkDRl"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.linear_model import LogisticRegression\n",
+        "\n",
+        "log_model = LogisticRegression(max_iter=500)\n",
+        "\n",
+        "log_model.fit(X_train, y_train)\n",
+        "\n",
+        "y_pred_log = log_model.predict(X_test)\n",
+        "\n",
+        "print(\"Logistic Regression Accuracy:\", accuracy_score(y_test, y_pred_log))\n",
+        "\n",
+        "print(\"\\nClassification Report\")\n",
+        "print(classification_report(y_test, y_pred_log))\n",
+        "\n",
+        "print(\"\\nConfusion Matrix\")\n",
+        "print(confusion_matrix(y_test, y_pred_log))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "fMyB87Ark8it"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.svm import SVC\n",
+        "\n",
+        "svm_model = SVC(probability=True)\n",
+        "\n",
+        "svm_model.fit(X_train, y_train)\n",
+        "\n",
+        "y_pred_svm = svm_model.predict(X_test)\n",
+        "\n",
+        "print(\"SVM Accuracy:\", accuracy_score(y_test, y_pred_svm))\n",
+        "\n",
+        "print(\"\\nClassification Report\")\n",
+        "print(classification_report(y_test, y_pred_svm))\n",
+        "\n",
+        "print(\"\\nConfusion Matrix\")\n",
+        "print(confusion_matrix(y_test, y_pred_svm))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "qx9YG_6nnyJ1"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.neighbors import KNeighborsClassifier\n",
+        "\n",
+        "knn_model = KNeighborsClassifier(n_neighbors=5)\n",
+        "\n",
+        "knn_model.fit(X_train, y_train)\n",
+        "\n",
+        "y_pred_knn = knn_model.predict(X_test)\n",
+        "\n",
+        "print(\"KNN Accuracy:\", accuracy_score(y_test, y_pred_knn))\n",
+        "\n",
+        "print(\"\\nClassification Report\")\n",
+        "print(classification_report(y_test, y_pred_knn))\n",
+        "\n",
+        "print(\"\\nConfusion Matrix\")\n",
+        "print(confusion_matrix(y_test, y_pred_knn))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "M6TWdJ7cop-0"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.naive_bayes import GaussianNB\n",
+        "\n",
+        "nb_model = GaussianNB()\n",
+        "\n",
+        "nb_model.fit(X_train, y_train)\n",
+        "\n",
+        "y_pred_nb = nb_model.predict(X_test)\n",
+        "\n",
+        "print(\"Naive Bayes Accuracy:\", accuracy_score(y_test, y_pred_nb))\n",
+        "\n",
+        "print(\"\\nClassification Report\")\n",
+        "print(classification_report(y_test, y_pred_nb))\n",
+        "\n",
+        "print(\"\\nConfusion Matrix\")\n",
+        "print(confusion_matrix(y_test, y_pred_nb))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "MwWipbOOt_TD"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.tree import DecisionTreeClassifier\n",
+        "\n",
+        "dt_model = DecisionTreeClassifier(random_state=42)\n",
+        "\n",
+        "dt_model.fit(X_train, y_train)\n",
+        "\n",
+        "y_pred_dt = dt_model.predict(X_test)\n",
+        "\n",
+        "print(\"Decision Tree Accuracy:\", accuracy_score(y_test, y_pred_dt))\n",
+        "\n",
+        "print(\"\\nClassification Report\")\n",
+        "print(classification_report(y_test, y_pred_dt))\n",
+        "\n",
+        "print(\"\\nConfusion Matrix\")\n",
+        "print(confusion_matrix(y_test, y_pred_dt))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "COKY0GHhuiA-"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.ensemble import RandomForestClassifier\n",
+        "\n",
+        "rf_model = RandomForestClassifier(\n",
+        "    n_estimators=200,\n",
+        "    random_state=42\n",
+        ")\n",
+        "\n",
+        "rf_model.fit(X_train, y_train)\n",
+        "\n",
+        "y_pred_rf = rf_model.predict(X_test)\n",
+        "\n",
+        "print(\"Random Forest Accuracy:\", accuracy_score(y_test, y_pred_rf))\n",
+        "\n",
+        "print(\"\\nClassification Report\")\n",
+        "print(classification_report(y_test, y_pred_rf))\n",
+        "\n",
+        "print(\"\\nConfusion Matrix\")\n",
+        "print(confusion_matrix(y_test, y_pred_rf))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "C7e-cD3Rw7zD"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.neural_network import MLPClassifier\n",
+        "\n",
+        "ann_model = MLPClassifier(\n",
+        "    hidden_layer_sizes=(128,64),\n",
+        "    max_iter=500,\n",
+        "    random_state=42\n",
+        ")\n",
+        "\n",
+        "ann_model.fit(X_train, y_train)\n",
+        "\n",
+        "y_pred_ann = ann_model.predict(X_test)\n",
+        "\n",
+        "print(\"ANN Accuracy:\", accuracy_score(y_test, y_pred_ann))\n",
+        "\n",
+        "print(\"\\nClassification Report\")\n",
+        "print(classification_report(y_test, y_pred_ann))\n",
+        "\n",
+        "print(\"\\nConfusion Matrix\")\n",
+        "print(confusion_matrix(y_test, y_pred_ann))"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "k0oDn9GIxOdl"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.metrics import accuracy_score\n",
+        "\n",
+        "# Store accuracies in a dictionary\n",
+        "model_accuracies = {\n",
+        "    \"Logistic Regression\": accuracy_score(y_test, y_pred_log),\n",
+        "    \"SVM\": accuracy_score(y_test, y_pred_svm),\n",
+        "    \"KNN\": accuracy_score(y_test, y_pred_knn),\n",
+        "    \"Naive Bayes\": accuracy_score(y_test, y_pred_nb),\n",
+        "    \"Decision Tree\": accuracy_score(y_test, y_pred_dt),\n",
+        "    \"Random Forest\": accuracy_score(y_test, y_pred_rf),\n",
+        "    \"ANN\": accuracy_score(y_test, y_pred_ann)\n",
+        "}\n",
+        "\n",
+        "# Sort models by accuracy (highest first)\n",
+        "sorted_models = sorted(model_accuracies.items(), key=lambda x: x[1], reverse=True)\n",
+        "\n",
+        "print(\"Model Performance Leaderboard\")\n",
+        "print(\"----------------------------------\")\n",
+        "\n",
+        "for rank, (model, acc) in enumerate(sorted_models, start=1):\n",
+        "    print(f\"{rank}. {model} : {acc*100:.2f}%\")"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "V_msLq4vyny1"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.metrics import roc_curve, auc\n",
+        "import matplotlib.pyplot as plt\n",
+        "\n",
+        "models = {\n",
+        "    \"Logistic Regression\": log_model,\n",
+        "    \"SVM\": svm_model,\n",
+        "    \"KNN\": knn_model,\n",
+        "    \"Naive Bayes\": nb_model,\n",
+        "    \"Decision Tree\": dt_model,\n",
+        "    \"Random Forest\": rf_model,\n",
+        "    \"ANN\": ann_model\n",
+        "}\n",
+        "\n",
+        "plt.figure(figsize=(8,6))\n",
+        "\n",
+        "for name, model in models.items():\n",
+        "\n",
+        "    try:\n",
+        "        y_score = model.predict_proba(X_test)\n",
+        "\n",
+        "        fpr, tpr, _ = roc_curve(\n",
+        "            y_test_bin.ravel(),\n",
+        "            y_score.ravel()\n",
+        "        )\n",
+        "\n",
+        "        roc_auc = auc(fpr, tpr)\n",
+        "\n",
+        "        plt.plot(fpr, tpr, label=f\"{name} (AUC = {roc_auc:.3f})\")\n",
+        "\n",
+        "    except:\n",
+        "        print(f\"{name} skipped (predict_proba not available or model not trained)\")\n",
+        "\n",
+        "plt.plot([0,1],[0,1],'k--')\n",
+        "\n",
+        "plt.xlabel(\"False Positive Rate\")\n",
+        "plt.ylabel(\"True Positive Rate\")\n",
+        "plt.title(\"ROC Curve Comparison of All Models\")\n",
+        "\n",
+        "plt.legend()\n",
+        "plt.show()"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "E4u0P_EM4BRT"
+      },
+      "outputs": [],
+      "source": [
+        "from sklearn.metrics import accuracy_score\n",
+        "\n",
+        "log_acc = accuracy_score(y_test, y_pred_log)\n",
+        "svm_acc = accuracy_score(y_test, y_pred_svm)\n",
+        "knn_acc = accuracy_score(y_test, y_pred_knn)\n",
+        "nb_acc = accuracy_score(y_test, y_pred_nb)\n",
+        "dt_acc = accuracy_score(y_test, y_pred_dt)\n",
+        "rf_acc = accuracy_score(y_test, y_pred_rf)\n",
+        "ann_acc = accuracy_score(y_test, y_pred_ann)\n",
+        "\n",
+        "print(\"All model accuracies calculated successfully\")\n",
+        "\n",
+        "models = [\n",
+        "\"Logistic Regression\",\n",
+        "\"SVM\",\n",
+        "\"KNN\",\n",
+        "\"Naive Bayes\",\n",
+        "\"Decision Tree\",\n",
+        "\"Random Forest\",\n",
+        "\"ANN\"\n",
+        "]\n",
+        "\n",
+        "accuracies = [\n",
+        "log_acc*100,\n",
+        "svm_acc*100,\n",
+        "knn_acc*100,\n",
+        "nb_acc*100,\n",
+        "dt_acc*100,\n",
+        "rf_acc*100,\n",
+        "ann_acc*100\n",
+        "]\n",
+        "\n",
+        "plt.figure(figsize=(8,5))\n",
+        "plt.bar(models, accuracies)\n",
+        "\n",
+        "plt.ylabel(\"Accuracy (%)\")\n",
+        "plt.title(\"Model Accuracy Comparison\")\n",
+        "plt.xticks(rotation=45)\n",
+        "\n",
+        "plt.show()"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "metadata": {
+        "id": "2d7680ed"
+      },
+      "source": [
+        "import matplotlib.pyplot as plt\n",
+        "import seaborn as sns\n",
+        "from sklearn.metrics import confusion_matrix\n",
+        "\n",
+        "model_preds = {\n",
+        "    \"Logistic Regression\": y_pred_log,\n",
+        "    \"SVM\": y_pred_svm,\n",
+        "    \"KNN\": y_pred_knn,\n",
+        "    \"Naive Bayes\": y_pred_nb,\n",
+        "    \"Decision Tree\": y_pred_dt,\n",
+        "    \"Random Forest\": y_pred_rf,\n",
+        "    \"ANN\": y_pred_ann\n",
+        "}\n",
+        "\n",
+        "# Get unique class labels for the heatmap\n",
+        "class_labels = le.classes_\n",
+        "\n",
+        "fig, axes = plt.subplots(nrows=3, ncols=3, figsize=(18, 18))\n",
+        "axes = axes.flatten()\n",
+        "\n",
+        "for i, (name, y_pred) in enumerate(model_preds.items()):\n",
+        "    cm = confusion_matrix(y_test, y_pred)\n",
+        "    sns.heatmap(\n",
+        "        cm,\n",
+        "        annot=True,\n",
+        "        fmt='d',\n",
+        "        cmap='Blues',\n",
+        "        xticklabels=class_labels,\n",
+        "        yticklabels=class_labels,\n",
+        "        ax=axes[i]\n",
+        "    )\n",
+        "    axes[i].set_title(f'Confusion Matrix - {name}')\n",
+        "    axes[i].set_xlabel('Predicted Label')\n",
+        "    axes[i].set_ylabel('True Label')\n",
+        "\n",
+        "# Hide any unused subplots if the number of models is not a perfect square\n",
+        "for j in range(len(model_preds), len(axes)):\n",
+        "    fig.delaxes(axes[j])\n",
+        "\n",
+        "plt.tight_layout()\n",
+        "plt.suptitle('Confusion Matrix Comparison of All Models', y=1.02, fontsize=20)\n",
+        "plt.show()"
+      ],
+      "execution_count": null,
+      "outputs": []
+    }
+  ],
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyPjRZSJq3/IEN7tZelqfJGG",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "display_name": "Python 3",
+      "name": "python3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "nbformat": 4,
+  "nbformat_minor": 0
+}
